@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Обновление контракта между игроком и командой",
+  "description": "Схема для обновления контракта",
+  "type": "object",
+  "properties": {
+    "startDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Дата создания контракта в формате YYYY-MM-DD. Не может быть позже даты окончания контракта.",
+      "errorMessage": {
+        "format": "Дата должна быть в формате YYYY-MM-DD",
+        "pattern": "Неверный формат даты. Используйте YYYY-MM-DD"
+      }
+    },
+    "endDate": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "Дата окончания контракта в формате YYYY-MM-DD. Не может быть раньше даты создания контракта.",
+      "errorMessage": {
+        "format": "Дата должна быть в формате YYYY-MM-DD",
+        "pattern": "Неверный формат даты. Используйте YYYY-MM-DD"
+      }
+    },
+    "salary": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 999999999999.99,
+      "description": "Зарплата игрока. В диапазоне от 0 до 999999999999.99.",
+      "errorMessage": {
+        "minimum": "Зарплата игрока не может быть отрицательной",
+        "maximum": "Зарплата игрока не может быть больше 999999999999.99"
+      }
+    },
+    "buyoutPrice": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 999999999999.99,
+      "description": "Сумма выкупа игрока. В диапазоне от 0 до 999999999999.99.",
+      "errorMessage": {
+        "minimum": "Сумма выкупа игрока не может быть отрицательной",
+        "maximum": "Сумма выкупа игрока не может быть больше 999999999999.99"
+      }
+    },
+    "numberJersey": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "description": "Номер игрока на футболке. В диапазоне от 1 до 99",
+      "errorMessage": {
+        "minimum": "Номер футболки игрока не может быть отрицательным или нулевым",
+        "maximum": "Номер футболки игрока не может быть больше 99"
+      }
+    }
+  },
+  "minProperties": 1,
+  "additionalProperties": false
+}

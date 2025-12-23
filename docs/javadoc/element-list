@@ -1,0 +1,12 @@
+com.coursework.footballTransfer
+com.coursework.footballTransfer.config.exception
+com.coursework.footballTransfer.config.openapi
+com.coursework.footballTransfer.controllers
+com.coursework.footballTransfer.dtos.requests
+com.coursework.footballTransfer.dtos.responses
+com.coursework.footballTransfer.exceptions
+com.coursework.footballTransfer.mappers
+com.coursework.footballTransfer.models
+com.coursework.footballTransfer.repositories
+com.coursework.footballTransfer.services
+com.coursework.footballTransfer.validators
