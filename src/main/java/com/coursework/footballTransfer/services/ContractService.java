@@ -16,6 +16,7 @@ import com.coursework.footballTransfer.repositories.TeamRepository;
 import com.coursework.footballTransfer.validators.DateValidator;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -51,6 +52,7 @@ import java.util.Optional;
  *
  * <p>Все методы, изменяющие данные, защищены транзакциями.</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ContractService {
@@ -69,10 +71,21 @@ public class ContractService {
      * @return список {@link ContractResponse} всех контрактов
      */
     public List<ContractResponse> findAllContracts() {
-        return contractRepository.findAllByOrderByStartDateDesc()
-                .stream()
-                .map(contractMapper::toResponse)
-                .toList();
+        log.info("Метод findAllContracts() вызван - получение списка всех контрактов");
+        long startTime = System.currentTimeMillis();
+        try {
+            List<ContractResponse> contracts = contractRepository.findAllByOrderByStartDateDesc()
+                    .stream()
+                    .map(contractMapper::toResponse)
+                    .toList();
+            long executionTime = System.currentTimeMillis() - startTime;
+            log.info("Метод findAllContracts() завершен успешно. Найдено {} контрактов. Время выполнения: {} мс", contracts.size(), executionTime);
+            log.debug("Список контрактов: {}", contracts);
+            return contracts;
+        } catch (Exception e) {
+            log.error("Ошибка в методе findAllContracts(): {}", e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**
@@ -83,9 +96,28 @@ public class ContractService {
      * @throws ContractNotFoundException если контракт с указанным ID не найден
      */
     public ContractResponse findContract(Long id) {
-        Contract contract = contractRepository.findById(id)
-                .orElseThrow(() -> new ContractNotFoundException(id));
-        return contractMapper.toResponse(contract);
+        log.info("Метод findContract() вызван - поиск контракта с ID: {}", id);
+        if (id == null) {
+            log.error("ID контракта не может быть null");
+            throw new IllegalArgumentException("ID контракта не может быть null");
+        }
+        try {
+            Contract contract = contractRepository.findById(id)
+                    .orElseThrow(() -> {
+                        log.warn("Контракт с ID {} не найден", id);
+                        return new ContractNotFoundException(id);
+                    });
+            log.info("Контракт найден: ID={}, Игрок={} {}, Команда={}",
+                    contract.getId(), contract.getPlayer().getFirstName(), contract.getPlayer().getLastName(), contract.getTeam().getName());
+            log.debug("Полные данные контракта: {}", contract);
+            return contractMapper.toResponse(contract);
+        } catch (ContractNotFoundException e) {
+            log.error("Контракт с ID {} не найден", id);
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка при поиске контракта с ID {}: {}", id, e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**
@@ -100,28 +132,81 @@ public class ContractService {
      * @throws ContractDateValidationException если даты контракта некорректны
      * @throws JerseyNumberAlreadyTakenException если номер футболки уже занят в команде
      */
+    @Transactional
     public ContractResponse updateExistingContract(Long id, ContractRequest request) {
-        Contract existingContract = contractRepository.findById(id)
-                .orElseThrow(() -> new ContractNotFoundException(id));
-        LocalDate startDate = request.getStartDate() != null
-                ? request.getStartDate()
-                : existingContract.getStartDate();
-        LocalDate endDate = request.getEndDate() != null
-                ? request.getEndDate()
-                : existingContract.getEndDate();
-        dateValidator.validateContractDates(startDate, endDate);
-        if (request.getNumberJersey() != null &&
-                !request.getNumberJersey().equals(existingContract.getNumberJersey())) {
-            if (contractRepository.existsByTeamIdAndNumberJerseyAndIdNot(existingContract.getTeam().getId(), request.getNumberJersey(), id)) {
-                throw new JerseyNumberAlreadyTakenException(request.getNumberJersey(), existingContract.getTeam().getName());
-            }
+        log.info("Метод updateExistingContract() вызван - обновление контракта с ID: {}", id);
+        if (id == null) {
+            log.error("ID контракта не может быть null");
+            throw new IllegalArgumentException("ID контракта не может быть null");
         }
-        if (request.getStartDate() != null) existingContract.setStartDate(request.getStartDate());
-        if (request.getEndDate() != null) existingContract.setEndDate(request.getEndDate());
-        if (request.getSalary() != null) existingContract.setSalary(request.getSalary());
-        if (request.getBuyoutPrice() != null) existingContract.setBuyoutPrice(request.getBuyoutPrice());
-        if (request.getNumberJersey() != null) existingContract.setNumberJersey(request.getNumberJersey());
-        return contractMapper.toResponse(contractRepository.save(existingContract));
+        if (request == null) {
+            log.error("ContractRequest не может быть null");
+            throw new IllegalArgumentException("ContractRequest не может быть null");
+        }
+        try {
+            Contract existingContract = contractRepository.findById(id)
+                    .orElseThrow(() -> {
+                        log.warn("Контракт с ID {} не найден для обновления", id);
+                        return new ContractNotFoundException(id);
+                    });
+            log.info("Найден контракт для обновления: Игрок={} {}, Команда={} (ID: {})",
+                    existingContract.getPlayer().getFirstName(), existingContract.getPlayer().getLastName(),
+                    existingContract.getTeam().getName(), existingContract.getId());
+            LocalDate startDate = request.getStartDate() != null ? request.getStartDate() : existingContract.getStartDate();
+            LocalDate endDate = request.getEndDate() != null ? request.getEndDate() : existingContract.getEndDate();
+            log.debug("Валидация дат контракта: startDate={}, endDate={}", startDate, endDate);
+            dateValidator.validateContractDates(startDate, endDate);
+            log.debug("Валидация дат прошла успешно");
+            if (request.getNumberJersey() != null && !request.getNumberJersey().equals(existingContract.getNumberJersey())) {
+                log.debug("Проверка уникальности номера футболки: номер={}, команда={}", request.getNumberJersey(), existingContract.getTeam().getName());
+                if (contractRepository.existsByTeamIdAndNumberJerseyAndIdNot(existingContract.getTeam().getId(), request.getNumberJersey(), id)) {
+                    log.error("Номер футболки {} уже занят в команде '{}'", request.getNumberJersey(), existingContract.getTeam().getName());
+                    throw new JerseyNumberAlreadyTakenException(request.getNumberJersey(), existingContract.getTeam().getName());
+                }
+                log.debug("Номер футболки доступен");
+            }
+            boolean hasChanges = false;
+            if (request.getStartDate() != null && !request.getStartDate().equals(existingContract.getStartDate())) {
+                log.debug("Изменение даты начала: '{}' -> '{}'", existingContract.getStartDate(), request.getStartDate());
+                existingContract.setStartDate(request.getStartDate());
+                hasChanges = true;
+            }
+            if (request.getEndDate() != null && !request.getEndDate().equals(existingContract.getEndDate())) {
+                log.debug("Изменение даты окончания: '{}' -> '{}'", existingContract.getEndDate(), request.getEndDate());
+                existingContract.setEndDate(request.getEndDate());
+                hasChanges = true;
+            }
+            if (request.getSalary() != null && !request.getSalary().equals(existingContract.getSalary())) {
+                log.debug("Изменение зарплаты: '{}' -> '{}'", existingContract.getSalary(), request.getSalary());
+                existingContract.setSalary(request.getSalary());
+                hasChanges = true;
+            }
+            if (request.getBuyoutPrice() != null && !request.getBuyoutPrice().equals(existingContract.getBuyoutPrice())) {
+                log.debug("Изменение отступных: '{}' -> '{}'", existingContract.getBuyoutPrice(), request.getBuyoutPrice());
+                existingContract.setBuyoutPrice(request.getBuyoutPrice());
+                hasChanges = true;
+            }
+            if (request.getNumberJersey() != null && !request.getNumberJersey().equals(existingContract.getNumberJersey())) {
+                log.debug("Изменение номера футболки: '{}' -> '{}'", existingContract.getNumberJersey(), request.getNumberJersey());
+                existingContract.setNumberJersey(request.getNumberJersey());
+                hasChanges = true;
+            }
+            if (!hasChanges) {
+                log.info("Нет изменений для обновления контракта с ID: {}", id);
+            } else {
+                log.info("Сохранение обновленного контракта с ID: {}", id);
+                Contract updatedContract = contractRepository.save(existingContract);
+                log.info("Контракт успешно обновлен: ID={}", updatedContract.getId());
+                return contractMapper.toResponse(updatedContract);
+            }
+            return contractMapper.toResponse(existingContract);
+        } catch (ContractNotFoundException | JerseyNumberAlreadyTakenException | ContractDateValidationException e) {
+            log.error("Ошибка при обновлении контракта с ID {}: {}", id, e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка при обновлении контракта с ID {}: {}", id, e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**
@@ -135,19 +220,41 @@ public class ContractService {
      */
     @Transactional
     public Long deleteExistingContract(Long id) {
-        Contract existingContract = contractRepository.findById(id)
-                .orElseThrow(() -> new ContractNotFoundException(id));
-        Player player = existingContract.getPlayer();
-        player.setStatus("Свободный агент");
-        playerRepository.save(player);
-        History leaveHistory = historyMapper.toEntity(existingContract.getTeam(), player,  "Ушел");
-        historyRepository.save(leaveHistory);
-        contractRepository.delete(existingContract);
-        return existingContract.getId();
+        log.info("Метод deleteExistingContract() вызван - удаление контракта с ID: {}", id);
+        if (id == null) {
+            log.error("ID контракта не может быть null");
+            throw new IllegalArgumentException("ID контракта не может быть null");
+        }
+        try {
+            Contract existingContract = contractRepository.findById(id)
+                    .orElseThrow(() -> {
+                        log.warn("Контракт с ID {} не найден для удаления", id);
+                        return new ContractNotFoundException(id);
+                    });
+            log.info("Найден контракт для удаления: Игрок={} {}, Команда={}",
+                    existingContract.getPlayer().getFirstName(), existingContract.getPlayer().getLastName(),
+                    existingContract.getTeam().getName());
+            Player player = existingContract.getPlayer();
+            log.debug("Обновление статуса игрока на 'Свободный агент'");
+            player.setStatus("Свободный агент");
+            playerRepository.save(player);
+            log.debug("Создание записи в истории об уходе игрока");
+            History leaveHistory = historyMapper.toEntity(existingContract.getTeam(), player,  "Ушел");
+            historyRepository.save(leaveHistory);
+            contractRepository.delete(existingContract);
+            log.info("Контракт успешно удален: ID={}", existingContract.getId());
+            return existingContract.getId();
+        } catch (ContractNotFoundException e) {
+            log.error("Контракт с ID {} не найден для удаления", id);
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка при удалении контракта с ID {}: {}", id, e.getMessage(), e);
+            throw e;
+        }
     }
 
     /**
-     * Удаляет несколько контрактов по списку идентификаторов.
+     * Уделяет несколько контрактов по списку идентификаторов.
      * Игрокам присваивается статус "Свободный агент".
      * Создаются записи в истории с типом операции "Ушел" для каждого контракта.
      *
@@ -157,28 +264,52 @@ public class ContractService {
      */
     @Transactional
     public List<Long> deleteExistingContracts(List<Long> ids) {
-        List<Contract> existingContracts = contractRepository.findByIdIn(ids);
-        if (existingContracts.size() != ids.size()) {
-            List<Long> existingIds = existingContracts.stream()
+        log.info("Метод deleteExistingContracts() вызван - массовое удаление {} контрактов", ids.size());
+        if (ids.isEmpty()) {
+            log.error("Список ID контрактов не может быть пустым");
+            throw new IllegalArgumentException("Список ID контрактов не может быть пустым");
+        }
+        log.debug("Список ID для удаления: {}", ids);
+        try {
+            List<Contract> existingContracts = contractRepository.findByIdIn(ids);
+            if (existingContracts.size() != ids.size()) {
+                List<Long> existingIds = existingContracts.stream()
+                        .map(Contract::getId)
+                        .toList();
+                List<Long> missingIds = new ArrayList<>(ids);
+                missingIds.removeAll(existingIds);
+                log.error("Не найдены контракты с ID: {}", missingIds);
+                log.warn("Найдено {} из {} запрошенных контрактов", existingContracts.size(), ids.size());
+                throw new ContractNotFoundException(missingIds);
+            }
+            log.info("Все {} контрактов найдены для удаления", existingContracts.size());
+            existingContracts.forEach(contract -> log.debug("Контракт для удаления: Игрок={} {}, Команда={} (ID: {})",
+                    contract.getPlayer().getFirstName(), contract.getPlayer().getLastName(),
+                    contract.getTeam().getName(), contract.getId()));
+            List<Long> playerIds = existingContracts.stream()
+                    .map(contract -> contract.getPlayer().getId())
+                    .distinct()
+                    .toList();
+            log.info("Обновление статуса для {} игроков на 'Свободный агент'", playerIds.size());
+            playerRepository.updateStatusForPlayers("Свободный агент", playerIds);
+            for (Contract contract : existingContracts) {
+                History leaveHistory = historyMapper.toEntity(contract.getTeam(), contract.getPlayer(), "Ушел");
+                historyRepository.save(leaveHistory);
+                log.debug("Создана запись в истории для игрока {}: {}", contract.getPlayer().getId(), leaveHistory);
+            }
+            log.info("Удаление всех контрактов");
+            contractRepository.deleteAll(existingContracts);
+            log.info("{} контрактов успешно удалены", existingContracts.size());
+            return existingContracts.stream()
                     .map(Contract::getId)
                     .toList();
-            List<Long> missingIds = new ArrayList<>(ids);
-            missingIds.removeAll(existingIds);
-            throw new ContractNotFoundException(missingIds);
+        } catch (ContractNotFoundException e) {
+            log.error("Ошибка при массовом удалении контрактов: не найдены некоторые контракты");
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка при массовом удалении контрактов: {}", e.getMessage(), e);
+            throw e;
         }
-        List<Long> playerIds = existingContracts.stream()
-                .map(contract -> contract.getPlayer().getId())
-                .distinct()
-                .toList();
-        playerRepository.updateStatusForPlayers("Свободный агент", playerIds);
-        for (Contract contract : existingContracts) {
-            History leaveHistory = historyMapper.toEntity(contract.getTeam(), contract.getPlayer(), "Ушел");
-            historyRepository.save(leaveHistory);
-        }
-        contractRepository.deleteAll(existingContracts);
-        return existingContracts.stream()
-                .map(Contract::getId)
-                .toList();
     }
 
     /**
@@ -203,32 +334,71 @@ public class ContractService {
      */
     @Transactional
     public ContractResponse createNewContract(Long playerId, Long teamId, ContractRequest request) {
-        if (request == null) throw new IllegalArgumentException("ContractRequest не может быть null");
-        Player player = playerRepository.findById(playerId)
-                .orElseThrow(() -> new PlayerNotFoundException(playerId));
-        Team nextTeam = teamRepository.findById(teamId)
-                .orElseThrow(() -> new TeamNotFoundException(teamId));
-
-        validatePreConditions(player, nextTeam, request.getNumberJersey());
-
-        Optional<Contract> existingContractOpt = contractRepository.findByPlayerId(player.getId());
-
-        if (existingContractOpt.isPresent()) {
-            Contract existingContract = existingContractOpt.get();
-            validateContractCreation(nextTeam, existingContract);
-            processFinancialOperations(nextTeam, existingContract);
-            History leaveHistory = historyMapper.toEntity(existingContract.getTeam(), player, "Ушел");
-            historyRepository.save(leaveHistory);
-            contractMapper.updateEntityFromRequest(request, nextTeam, existingContract);
-            joinTeam(player, nextTeam, existingContract);
-            Contract savedContract = contractRepository.save(existingContract);
-            return contractMapper.toResponse(savedContract);
+        log.info("Метод createNewContract() вызван - создание контракта: playerId={}, teamId={}", playerId, teamId);
+        if (request == null) {
+            log.error("ContractRequest не может быть null");
+            throw new IllegalArgumentException("ContractRequest не может быть null");
         }
-        else {
-            joinTeam(player, nextTeam, null);
-            Contract newContract = contractMapper.toEntity(request, nextTeam, player);
-            Contract savedContract = contractRepository.save(newContract);
-            return contractMapper.toResponse(savedContract);
+        log.debug("Данные запроса: startDate={}, endDate={}, salary={}, buyoutPrice={}, numberJersey={}",
+                request.getStartDate(), request.getEndDate(), request.getSalary(), request.getBuyoutPrice(), request.getNumberJersey());
+        try {
+            Player player = playerRepository.findById(playerId)
+                    .orElseThrow(() -> {
+                        log.error("Игрок с ID {} не найден", playerId);
+                        return new PlayerNotFoundException(playerId);
+                    });
+            log.debug("Игрок найден: {} {} (Статус: {})", player.getFirstName(), player.getLastName(), player.getStatus());
+            Team nextTeam = teamRepository.findById(teamId)
+                    .orElseThrow(() -> {
+                        log.error("Команда с ID {} не найдена", teamId);
+                        return new TeamNotFoundException(teamId);
+                    });
+            log.debug("Команда найдена: {} (Статус: {}, Бюджет: {})", nextTeam.getName(), nextTeam.getStatus(), nextTeam.getBudget());
+            log.debug("Проверка предварительных условий...");
+            validatePreConditions(player, nextTeam, request.getNumberJersey());
+            log.debug("Предварительные условия выполнены");
+            Optional<Contract> existingContractOpt = contractRepository.findByPlayerId(player.getId());
+            if (existingContractOpt.isPresent()) {
+                Contract existingContract = existingContractOpt.get();
+                log.info("Трансфер игрока: {} {} из '{}' в '{}'",
+                        player.getFirstName(), player.getLastName(), existingContract.getTeam().getName(), nextTeam.getName());
+                log.debug("Проверка условий трансфера...");
+                validateContractCreation(nextTeam, existingContract);
+                log.debug("Условия трансфера выполнены");
+                log.info("Финансовая операция: {} → {} за {}", existingContract.getTeam().getName(), nextTeam.getName(), existingContract.getBuyoutPrice());
+                processFinancialOperations(nextTeam, existingContract);
+                log.debug("Финансовая операция выполнена");
+                History leaveHistory = historyMapper.toEntity(existingContract.getTeam(), player, "Ушел");
+                historyRepository.save(leaveHistory);
+                log.debug("Запись в истории об уходе создана: {}", leaveHistory);
+                contractMapper.updateEntityFromRequest(request, nextTeam, existingContract);
+                log.debug("Контракт обновлен данными из запроса");
+                joinTeam(player, nextTeam, existingContract);
+                log.debug("Игрок присоединен к новой команде");
+                Contract savedContract = contractRepository.save(existingContract);
+                log.info("Трансфер успешно завершен: ID контракта={}, Игрок={} {}, Новая команда={}",
+                        savedContract.getId(), savedContract.getPlayer().getFirstName(), savedContract.getPlayer().getLastName(), savedContract.getTeam().getName());
+                return contractMapper.toResponse(savedContract);
+            } else {
+                log.info("Подписание свободного агента: {} {} в команду '{}'",
+                        player.getFirstName(), player.getLastName(), nextTeam.getName());
+                joinTeam(player, nextTeam, null);
+                log.debug("Игрок присоединен к команде как свободный агент");
+                Contract newContract = contractMapper.toEntity(request, nextTeam, player);
+                log.debug("Новый контракт создан: {}", newContract);
+                Contract savedContract = contractRepository.save(newContract);
+                log.info("Контракт успешно создан: ID={}, Игрок={} {}, Команда={}",
+                        savedContract.getId(), savedContract.getPlayer().getFirstName(), savedContract.getPlayer().getLastName(), savedContract.getTeam().getName());
+                return contractMapper.toResponse(savedContract);
+            }
+        } catch (PlayerNotFoundException | TeamNotFoundException | LimitPlayersInTeamException |
+                 TeamNotActiveException | PlayerRetiredException | JerseyNumberAlreadyTakenException |
+                 TransferNotAllowedException | InsufficientBudgetException e) {
+            log.error("Ошибка при создании контракта: {}", e.getMessage());
+            throw e;
+        } catch (Exception e) {
+            log.error("Ошибка при создании контракта: {}", e.getMessage(), e);
+            throw e;
         }
     }
 
@@ -244,15 +414,25 @@ public class ContractService {
      * @throws JerseyNumberAlreadyTakenException если номер футболки уже занят
      */
     private void validatePreConditions(Player player, Team nextTeam, Integer jerseyNumber) {
-        if (contractRepository.countByTeamId(nextTeam.getId()) == 22L)
+        long playerCount = contractRepository.countByTeamId(nextTeam.getId());
+        log.debug("Количество игроков в команде '{}': {}", nextTeam.getName(), playerCount);
+        if (playerCount >= 22L) {
+            log.error("Превышен лимит игроков (22) в команде '{}'", nextTeam.getName());
             throw new LimitPlayersInTeamException("В команде максимальное количество игроков: 22");
-        if ("Неактивная".equals(nextTeam.getStatus()))
+        }
+        if ("Неактивная".equals(nextTeam.getStatus())) {
+            log.error("Попытка подписать контракт с неактивной командой '{}'", nextTeam.getName());
             throw new TeamNotActiveException("Команда неактивна!");
-        if ("Завершил карьеру".equals(player.getStatus()))
+        }
+        if ("Завершил карьеру".equals(player.getStatus())) {
+            log.error("Игрок {} {} завершил карьеру", player.getFirstName(), player.getLastName());
             throw new PlayerRetiredException("Игрок завершил карьеру!");
+        }
         if (contractRepository.existsByTeamIdAndNumberJersey(nextTeam.getId(), jerseyNumber)) {
+            log.error("Номер футболки {} уже занят в команде '{}'", jerseyNumber, nextTeam.getName());
             throw new JerseyNumberAlreadyTakenException(jerseyNumber, nextTeam.getName());
         }
+        log.debug("Все предварительные условия выполнены");
     }
 
     /**
@@ -264,14 +444,22 @@ public class ContractService {
      * @throws InsufficientBudgetException если у команды недостаточно средств
      */
     private void validateContractCreation(Team nextTeam, Contract existingContract) {
-        if (existingContract.getTeam().equals(nextTeam))
+        log.debug("Проверка возможности трансфера из '{}' в '{}'", existingContract.getTeam().getName(), nextTeam.getName());
+        if (existingContract.getTeam().equals(nextTeam)) {
+            log.error("Команда '{}' пытается купить своего же игрока", nextTeam.getName());
             throw new TransferNotAllowedException("Команда не может купить своего же игрока");
-        if (nextTeam.getBudget().compareTo(existingContract.getBuyoutPrice()) < 0) {
+        }
+        BigDecimal requiredBudget = existingContract.getBuyoutPrice();
+        BigDecimal availableBudget = nextTeam.getBudget();
+        log.debug("Проверка бюджета: требуется={}, доступно={}", requiredBudget, availableBudget);
+        if (availableBudget.compareTo(requiredBudget) < 0) {
+            log.error("Недостаточно средств для покупки игрока. Требуется: {}, доступно: {}", requiredBudget, availableBudget);
             throw new InsufficientBudgetException(
                     String.format("Недостаточно средств для покупки игрока. Нужно: %s, доступно: %s",
-                            existingContract.getBuyoutPrice(), nextTeam.getBudget())
+                            requiredBudget, availableBudget)
             );
         }
+        log.debug("Условия трансфера выполнены");
     }
 
     /**
@@ -282,10 +470,13 @@ public class ContractService {
      * @param existingContract существующий контракт (null если это свободный агент)
      */
     private void joinTeam(Player player, Team nextTeam, Contract existingContract) {
+        log.debug("Присоединение игрока {} {} к команде '{}'", player.getFirstName(), player.getLastName(), nextTeam.getName());
         player.setStatus("В команде");
         playerRepository.save(player);
-        History joinHistory = historyMapper.toEntity(nextTeam, player, existingContract == null ? "Подписан" : "Куплен");
+        String operationType = existingContract == null ? "Подписан" : "Куплен";
+        History joinHistory = historyMapper.toEntity(nextTeam, player, operationType);
         historyRepository.save(joinHistory);
+        log.debug("Запись в истории создана: {}", joinHistory);
     }
 
     /**
@@ -298,9 +489,12 @@ public class ContractService {
     private void processFinancialOperations(Team nextTeam, Contract existingContract) {
         BigDecimal buyoutPrice = existingContract.getBuyoutPrice();
         Team currentTeam = existingContract.getTeam();
+        log.debug("Финансовая операция: {} платит {} команде {}", nextTeam.getName(), buyoutPrice, currentTeam.getName());
         nextTeam.setBudget(nextTeam.getBudget().subtract(buyoutPrice));
         currentTeam.setBudget(currentTeam.getBudget().add(buyoutPrice));
+        log.debug("Новые бюджеты: {}={}, {}={}", nextTeam.getName(), nextTeam.getBudget(), currentTeam.getName(), currentTeam.getBudget());
         teamRepository.save(currentTeam);
         teamRepository.save(nextTeam);
+        log.debug("Бюджеты обновлены в базе данных");
     }
 }

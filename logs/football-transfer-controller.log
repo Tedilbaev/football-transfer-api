@@ -1,0 +1,2 @@
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.controllers.PlayerController - [CONTROLLER] GET /players/2 - Запрос игрока по ID с IP: 0:0:0:0:0:0:0:1
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.controllers.PlayerController - [CONTROLLER] GET /players/2 - Игрок найден: Джуниор Неймар

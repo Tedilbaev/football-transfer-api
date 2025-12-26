@@ -8,7 +8,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +25,7 @@ import java.util.List;
  *  <li>Входящие данные после валидации, десериализуются в {@link ContractRequest}.</li>
  * </ul>
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -40,8 +43,12 @@ public class ContractController {
      */
     @GetMapping("/contracts")
     @Operation(summary = "Получить все контракты", description = "Возвращает список всех контрактов")
-    public ResponseEntity<List<ContractResponse>> getContracts() {
-        return ResponseEntity.ok(contractService.findAllContracts());
+    public ResponseEntity<List<ContractResponse>> getContracts(HttpServletRequest httpRequest) {
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] GET /contracts - Запрос списка всех контрактов с IP: {}", clientIp);
+        List<ContractResponse> contracts = contractService.findAllContracts();
+        log.info("[CONTROLLER] GET /contracts - Успешно возвращено {} контрактов", contracts.size());
+        return ResponseEntity.ok(contracts);
     }
 
     /**
@@ -52,8 +59,19 @@ public class ContractController {
      */
     @GetMapping("/contracts/{id}")
     @Operation(summary = "Получить контракт по ID", description = "Возвращает контракт по указанному идентификатору")
-    public ResponseEntity<ContractResponse> getContract(@PathVariable Long id) {
-        return ResponseEntity.ok(contractService.findContract(id));
+    public ResponseEntity<ContractResponse> getContract(@PathVariable Long id, HttpServletRequest httpRequest) {
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] GET /contracts/{} - Запрос контракта по ID с IP: {}", id, clientIp);
+        ContractResponse contract = contractService.findContract(id);
+
+        String playerName = contract.getPlayer() != null ?
+                contract.getPlayer().getFirstName() + " " + contract.getPlayer().getLastName() : "Неизвестный игрок";
+        String teamName = contract.getTeam() != null ?
+                contract.getTeam().getName() : "Неизвестная команда";
+
+        log.info("[CONTROLLER] GET /contracts/{} - Контракт найден: Игрок={}, Команда={}",
+                id, playerName, teamName);
+        return ResponseEntity.ok(contract);
     }
 
     /**
@@ -71,11 +89,39 @@ public class ContractController {
     public ResponseEntity<ContractResponse> addContract(
             @PathVariable Long player_id,
             @PathVariable Long team_id,
-            @RequestBody String rawData)
+            @RequestBody String rawData,
+            HttpServletRequest httpRequest)
             throws JsonProcessingException {
-        jsonSchemaValidationService.validateContractCreate(rawData);
-        ContractRequest request = objectMapper.readValue(rawData, ContractRequest.class);
-        return ResponseEntity.status(HttpStatus.CREATED).body(contractService.createNewContract(player_id, team_id, request));
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] POST /contracts/players/{}/teams/{} - Запрос на создание контракта с IP: {}",
+                player_id, team_id, clientIp);
+        log.debug("[CONTROLLER] POST /contracts/players/{}/teams/{} - Полученные данные: {}",
+                player_id, team_id, rawData);
+
+        try {
+            jsonSchemaValidationService.validateContractCreate(rawData);
+            log.info("[CONTROLLER] POST /contracts/players/{}/teams/{} - JSON схема валидна",
+                    player_id, team_id);
+
+            ContractRequest request = objectMapper.readValue(rawData, ContractRequest.class);
+            ContractResponse createdContract = contractService.createNewContract(player_id, team_id, request);
+
+            String contractDetails = String.format("ID=%d, Зарплата=%s, Выкупная цена=%s, Срок=%s до %s",
+                    createdContract.getId(),
+                    createdContract.getSalary(),
+                    createdContract.getBuyoutPrice(),
+                    createdContract.getStartDate(),
+                    createdContract.getEndDate());
+
+            log.info("[CONTROLLER] POST /contracts/players/{}/teams/{} - Контракт успешно создан: {}",
+                    player_id, team_id, contractDetails);
+            return ResponseEntity.status(HttpStatus.CREATED).body(createdContract);
+
+        } catch (JsonProcessingException e) {
+            log.error("[CONTROLLER] POST /contracts/players/{}/teams/{} - Ошибка парсинга JSON: {}",
+                    player_id, team_id, e.getMessage());
+            throw e;
+        }
     }
 
     /**
@@ -91,11 +137,34 @@ public class ContractController {
             description = "Обновляет существующий контракт. Перед обновлением происходит валидация при помощи JSON-схемы")
     public ResponseEntity<ContractResponse> updateContract(
             @PathVariable Long id,
-            @RequestBody String rawData)
+            @RequestBody String rawData,
+            HttpServletRequest httpRequest)
             throws JsonProcessingException {
-        jsonSchemaValidationService.validateContractUpdate(rawData);
-        ContractRequest request = objectMapper.readValue(rawData, ContractRequest.class);
-        return ResponseEntity.ok(contractService.updateExistingContract(id, request));
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] PUT /contracts/{} - Запрос на обновление контракта с IP: {}", id, clientIp);
+        log.debug("[CONTROLLER] PUT /contracts/{} - Полученные данные: {}", id, rawData);
+
+        try {
+            jsonSchemaValidationService.validateContractUpdate(rawData);
+            log.info("[CONTROLLER] PUT /contracts/{} - JSON схема валидна", id);
+
+            ContractRequest request = objectMapper.readValue(rawData, ContractRequest.class);
+            ContractResponse updatedContract = contractService.updateExistingContract(id, request);
+
+            // Исправленный код
+            String playerName = updatedContract.getPlayer() != null ?
+                    updatedContract.getPlayer().getFirstName() + " " + updatedContract.getPlayer().getLastName() : "Неизвестный игрок";
+            String teamName = updatedContract.getTeam() != null ?
+                    updatedContract.getTeam().getName() : "Неизвестная команда";
+
+            log.info("[CONTROLLER] PUT /contracts/{} - Контракт успешно обновлен: Игрок={}, Команда={}",
+                    id, playerName, teamName);
+            return ResponseEntity.ok(updatedContract);
+
+        } catch (JsonProcessingException e) {
+            log.error("[CONTROLLER] PUT /contracts/{} - Ошибка парсинга JSON: {}", id, e.getMessage());
+            throw e;
+        }
     }
 
     /**
@@ -107,12 +176,18 @@ public class ContractController {
     @DeleteMapping("/contracts/{id}")
     @Operation(summary = "Удалить контракт",
             description = "Удаляет существующий контракт")
-    public ResponseEntity<Long> deleteContract(@PathVariable Long id) {
-        return ResponseEntity.ok(contractService.deleteExistingContract(id));
+    public ResponseEntity<Long> deleteContract(@PathVariable Long id, HttpServletRequest httpRequest) {
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] DELETE /contracts/{} - Запрос на удаление контракта с IP: {}", id, clientIp);
+
+        Long deletedContractId = contractService.deleteExistingContract(id);
+
+        log.info("[CONTROLLER] DELETE /contracts/{} - Контракт успешно удален, ID: {}", id, deletedContractId);
+        return ResponseEntity.ok(deletedContractId);
     }
 
     /**
-     * Удаляет существующие контракты.
+     * Уделяет существующие контракты.
      *
      * @param ids список идентификаторов контрактов
      * @return {@link ResponseEntity} со списком {@link Long} идентификаторы удаленных контрактов
@@ -120,7 +195,15 @@ public class ContractController {
     @DeleteMapping("/contracts")
     @Operation(summary = "Удалить контракты",
             description = "Удаляет существующие контракты")
-    public ResponseEntity<List<Long>> deleteContract(@RequestBody List<Long> ids) {
-        return ResponseEntity.ok(contractService.deleteExistingContracts(ids));
+    public ResponseEntity<List<Long>> deleteContracts(@RequestBody List<Long> ids, HttpServletRequest httpRequest) {
+        String clientIp = httpRequest.getRemoteAddr();
+        log.info("[CONTROLLER] DELETE /contracts - Запрос на удаление {} контрактов с IP: {}",
+                ids.size(), clientIp);
+        log.debug("[CONTROLLER] DELETE /contracts - Список ID для удаления: {}", ids);
+
+        List<Long> deletedContractIds = contractService.deleteExistingContracts(ids);
+
+        log.info("[CONTROLLER] DELETE /contracts - Успешно удалено {} контрактов", deletedContractIds.size());
+        return ResponseEntity.ok(deletedContractIds);
     }
 }

@@ -1,0 +1,14 @@
+2025-12-27 01:24:19 [http-nio-8080-exec-7] INFO  c.c.f.services.HistoryService - Метод findAllHistories() вызван - получение списка всех записей истории
+2025-12-27 01:24:19 [http-nio-8080-exec-7] INFO  c.c.f.services.HistoryService - Метод findAllHistories() завершен успешно. Найдено 35 записей. Время выполнения: 36 мс
+2025-12-27 01:24:20 [http-nio-8080-exec-8] INFO  c.c.f.services.HistoryService - Метод findAllHistories() вызван - получение списка всех записей истории
+2025-12-27 01:24:20 [http-nio-8080-exec-8] INFO  c.c.f.services.HistoryService - Метод findAllHistories() завершен успешно. Найдено 35 записей. Время выполнения: 18 мс
+2025-12-27 01:24:34 [http-nio-8080-exec-9] INFO  c.c.f.services.HistoryService - Метод findHistoriesByPlayer() вызван - поиск записей истории для игрока с ID: 3
+2025-12-27 01:24:34 [http-nio-8080-exec-9] INFO  c.c.f.services.HistoryService - Метод findHistoriesByPlayer() завершен успешно. Найдено 1 записей для игрока ID: 3. Время выполнения: 15 мс
+2025-12-27 01:24:36 [http-nio-8080-exec-10] INFO  c.c.f.services.HistoryService - Метод findHistoriesByPlayer() вызван - поиск записей истории для игрока с ID: 3
+2025-12-27 01:24:36 [http-nio-8080-exec-10] INFO  c.c.f.services.HistoryService - Метод findHistoriesByPlayer() завершен успешно. Найдено 1 записей для игрока ID: 3. Время выполнения: 5 мс
+2025-12-27 01:31:33 [http-nio-8080-exec-2] INFO  c.c.f.services.HistoryService - Метод findHistoriesByIds() вызван - поиск записей истории по 3 ID
+2025-12-27 01:31:33 [http-nio-8080-exec-2] INFO  c.c.f.services.HistoryService - Найдено 3 записей истории из запрошенных 3
+2025-12-27 01:31:33 [http-nio-8080-exec-2] INFO  c.c.f.services.HistoryService - Поиск записей истории по ID успешно завершен
+2025-12-27 01:31:46 [http-nio-8080-exec-3] INFO  c.c.f.services.HistoryService - Метод findHistoriesByIds() вызван - поиск записей истории по 3 ID
+2025-12-27 01:31:46 [http-nio-8080-exec-3] INFO  c.c.f.services.HistoryService - Найдено 3 записей истории из запрошенных 3
+2025-12-27 01:31:46 [http-nio-8080-exec-3] INFO  c.c.f.services.HistoryService - Поиск записей истории по ID успешно завершен

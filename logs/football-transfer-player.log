@@ -1,0 +1,3 @@
+
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.services.PlayerService - Метод findPlayer() вызван - поиск игрока с ID: 2
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.services.PlayerService - Игрок найден: ID=2, Имя=Джуниор Неймар, Статус=Свободный агент

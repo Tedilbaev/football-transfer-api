@@ -1,0 +1,46 @@
+2025-12-27 01:51:33 [background-preinit] INFO  o.h.validator.internal.util.Version - HV000001: Hibernate Validator 8.0.3.Final
+2025-12-27 01:51:33 [restartedMain] INFO  c.c.f.FootballTransferApplication - Starting FootballTransferApplication using Java 21.0.9 with PID 4680 (C:\Users\Timur\Desktop\Универ\3 курс\5 семестр\Технология программирования\Курсовая\footballTransfer\target\classes started by Timur in C:\Users\Timur\Desktop\Универ\3 курс\5 семестр\Технология программирования\Курсовая\footballTransfer)
+2025-12-27 01:51:33 [restartedMain] INFO  c.c.f.FootballTransferApplication - No active profile set, falling back to 1 default profile: "default"
+2025-12-27 01:51:35 [restartedMain] INFO  o.a.coyote.http11.Http11NioProtocol - Initializing ProtocolHandler ["http-nio-8080"]
+2025-12-27 01:51:35 [restartedMain] INFO  o.a.catalina.core.StandardService - Starting service [Tomcat]
+2025-12-27 01:51:35 [restartedMain] INFO  o.a.catalina.core.StandardEngine - Starting Servlet engine: [Apache Tomcat/10.1.48]
+2025-12-27 01:51:35 [restartedMain] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring embedded WebApplicationContext
+2025-12-27 01:51:35 [restartedMain] INFO  o.h.jpa.internal.util.LogHelper - HHH000204: Processing PersistenceUnitInfo [name: default]
+2025-12-27 01:51:35 [restartedMain] INFO  org.hibernate.Version - HHH000412: Hibernate ORM core version 6.6.33.Final
+2025-12-27 01:51:35 [restartedMain] INFO  o.h.c.i.RegionFactoryInitiator - HHH000026: Second-level cache disabled
+2025-12-27 01:51:35 [restartedMain] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Starting...
+2025-12-27 01:51:35 [restartedMain] INFO  com.zaxxer.hikari.pool.HikariPool - HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4c2585f
+2025-12-27 01:51:35 [restartedMain] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Start completed.
+2025-12-27 01:51:35 [restartedMain] WARN  org.hibernate.orm.deprecation - HHH90000025: PostgreSQLDialect does not need to be specified explicitly using 'hibernate.dialect' (remove the property setting and it will be selected by default)
+2025-12-27 01:51:35 [restartedMain] INFO  o.hibernate.orm.connections.pooling - HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 17.2
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2025-12-27 01:51:36 [restartedMain] INFO  o.h.e.t.j.p.i.JtaPlatformInitiator - HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists history alter column operation_type set data type VARCHAR(30)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists player alter column first_name set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists player alter column last_name set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists player alter column nationality set data type VARCHAR(100)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists player alter column position set data type VARCHAR(30)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists player alter column status set data type VARCHAR(20)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists team alter column city set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists team alter column country set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists team alter column name set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists team alter column stadium set data type VARCHAR(50)
+2025-12-27 01:51:36 [restartedMain] DEBUG org.hibernate.SQL - alter table if exists team alter column status set data type VARCHAR(20)
+2025-12-27 01:51:37 [restartedMain] WARN  o.s.b.a.o.j.JpaBaseConfiguration$JpaWebConfiguration - spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2025-12-27 01:51:37 [restartedMain] INFO  o.a.coyote.http11.Http11NioProtocol - Starting ProtocolHandler ["http-nio-8080"]
+2025-12-27 01:51:37 [restartedMain] INFO  c.c.f.FootballTransferApplication - Started FootballTransferApplication in 4.052 seconds (process running for 4.391)
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  o.a.c.c.C.[Tomcat].[localhost].[/] - Initializing Spring DispatcherServlet 'dispatcherServlet'
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.controllers.PlayerController - [CONTROLLER] GET /players/2 - Запрос игрока по ID с IP: 0:0:0:0:0:0:0:1
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.services.PlayerService - Метод findPlayer() вызван - поиск игрока с ID: 2
+2025-12-27 01:52:02 [http-nio-8080-exec-1] DEBUG org.hibernate.SQL - select p1_0.id,p1_0.birth_date,p1_0.first_name,p1_0.last_name,p1_0.nationality,p1_0.position,p1_0.status from player p1_0 where p1_0.id=?
+2025-12-27 01:52:02 [http-nio-8080-exec-1] TRACE org.hibernate.orm.jdbc.bind - binding parameter (1:BIGINT) <- [2]
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.services.PlayerService - Игрок найден: ID=2, Имя=Джуниор Неймар, Статус=Свободный агент
+2025-12-27 01:52:02 [http-nio-8080-exec-1] INFO  c.c.f.controllers.PlayerController - [CONTROLLER] GET /players/2 - Игрок найден: Джуниор Неймар
+2025-12-27 01:52:14 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown initiated...
+2025-12-27 01:52:14 [SpringApplicationShutdownHook] INFO  com.zaxxer.hikari.HikariDataSource - HikariPool-1 - Shutdown completed.
